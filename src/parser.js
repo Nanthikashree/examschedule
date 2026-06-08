@@ -62,18 +62,33 @@ function parseSheet(xml, sharedStrings) {
 
   const maxCol = Math.max(...rows.map(r => Math.max(...Object.keys(r).map(Number), 0)))
   const headers = []
-  for (let c = 0; c <= maxCol; c++) headers.push((rows[0][c] || `col_${c}`).trim())
+for (let c = 0; c <= maxCol; c++) headers.push((rows[0][c] || `col_${c}`).trim())
 
-  const data = []
-  for (let i = 1; i < rows.length; i++) {
-    const row = {}
-    let hasData = false
-    for (let c = 0; c <= maxCol; c++) {
-      row[headers[c]] = (rows[i][c] || '').trim()
-      if (rows[i][c]) hasData = true
-    }
-    if (hasData) data.push(row)
+// Find columns that have actual meaningful data (not all empty)
+const usefulCols = []
+for (let c = 0; c <= maxCol; c++) {
+  const hasAnyData = rows.slice(1).some(r => r[c] && r[c].trim() !== '')
+  const header = headers[c]
+  // Skip junk columns: numbered headers like "1","2" or col_N pattern
+  const isJunk = /^col_\d+$/i.test(header) || /^\d+$/.test(header)
+  if (hasAnyData && header && !isJunk) usefulCols.push(c)
+}
+
+// Rebuild headers using only useful columns
+const cleanHeaders = usefulCols.map(c => headers[c])
+
+const data = []
+for (let i = 1; i < rows.length; i++) {
+  const row = {}
+  let hasData = false
+  for (const c of usefulCols) {
+    row[headers[c]] = (rows[i][c] || '').trim()
+    if (rows[i][c]) hasData = true
   }
+  if (hasData) data.push(row)
+}
+
+return { headers: cleanHeaders, data }
 
   return { headers, data }
 }
@@ -119,9 +134,16 @@ export function detectDateCol(headers) {
 export function detectTypeCol(headers) {
   return headers.find(h => /course.*type|^type$/i.test(h)) || null
 }
-
 export function detectRegCol(headers) {
-  return headers.find(h => /register.*num|reg.*no|roll/i.test(h)) || headers[0]
+  return (
+    headers.find(h => /register.*num|reg.*no|roll|reg.*num|enroll|hall.*ticket/i.test(h)) ||
+    headers.find(h => /^reg/i.test(h)) ||
+    headers.find(h => {
+      // pick the column whose first header word looks like a long number (register numbers are usually 10+ digits)
+      return /^\d{10,}/.test(h)
+    }) ||
+    headers[0]
+  )
 }
 
 export function parseDate(str) {

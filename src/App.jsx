@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import html2canvas from 'html2canvas'
 import { parseXLSX, searchStudent, detectRegCol } from './parser'
 
 function App() {
@@ -26,7 +27,7 @@ function App() {
       setSheets(parsed.sheets)
       setSheetHeaders(parsed.sheetHeaders)
       setFileName(file.name)
-      const preferred = parsed.sheetNames.find(n => /overall/i.test(n)) || parsed.sheetNames[0]
+      const preferred = parsed.sheetNames.find(n => /^overall$/i.test(n)) || parsed.sheetNames.find(n => /overall/i.test(n)) || parsed.sheetNames[0]
       setSelectedSheet(preferred)
     } catch (err) {
       setError('Could not read file. Make sure it is a valid .xlsx file.')
@@ -48,42 +49,80 @@ function App() {
     setResult(found)
   }
 
+  async function handleDownload() {
+    const el = document.getElementById('results-card')
+    if (!el) return
+    const canvas = await html2canvas(el, {
+      backgroundColor: '#080818',
+      scale: 2,
+      scrollX: 0,
+      scrollY: -window.scrollY,
+      windowWidth: el.scrollWidth,
+      width: el.scrollWidth,
+      useCORS: true
+    })
+    const link = document.createElement('a')
+    link.download = `${regNumber}_schedule.png`
+    link.href = canvas.toDataURL('image/png')
+    link.click()
+  }
+
   const currentHeaders = selectedSheet ? sheetHeaders[selectedSheet] : []
+  const HIDDEN_COLS = col => /student.*name|^name$/i.test(col) || /24.*reg.*course|reg.*course.*code/i.test(col)
   const autoRegCol = currentHeaders.length ? detectRegCol(currentHeaders) : null
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'linear-gradient(135deg, #080818 0%, #0f0f2e 50%, #080818 100%)', minWidth: '100%' }}>
 
       {/* Header */}
       <header style={{
-        borderBottom: '1px solid #1e1e1e',
-        padding: '20px',
+        borderBottom: '1px solid rgba(255,255,255,0.07)',
+        padding: '18px 32px',
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between'
+        justifyContent: 'space-between',
+        backdropFilter: 'blur(10px)',
+        position: 'sticky',
+        top: 0,
+        zIndex: 100,
+        background: 'rgba(8,8,24,0.85)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{
-            width: '32px', height: '32px', borderRadius: '8px',
-            background: '#e8c84a', display: 'flex', alignItems: 'center',
-            justifyContent: 'center', fontSize: '16px'
+            width: '34px', height: '34px', borderRadius: '10px',
+            background: 'linear-gradient(135deg, #a78bfa, #60a5fa)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px'
           }}>📅</div>
-          <span style={{ fontWeight: '600', fontSize: '16px' }}>ExamSlot</span>
+          <span style={{ fontWeight: '700', fontSize: '17px', letterSpacing: '-0.3px' }}>ExamSlot</span>
         </div>
         <span style={{ color: '#555', fontSize: '13px' }}>Built for students, by a student</span>
       </header>
 
       {/* Main */}
-      <main style={{ flex: 1, maxWidth: '900px', width: '100%', margin: '0 auto', padding: '60px 20px' }}>
+      <main style={{ flex: 1, maxWidth: '920px', width: '100%', margin: '0 auto', padding: '70px 20px' }}>
 
         {/* Hero */}
-        <div style={{ textAlign: 'center', marginBottom: '60px' }}>
-          <h1 style={{ fontSize: '42px', fontWeight: '700', marginBottom: '16px', lineHeight: '1.2' }}>
+        <div style={{ textAlign: 'center', marginBottom: '64px' }}>
+          <div style={{
+            display: 'inline-block', padding: '6px 16px', borderRadius: '99px',
+            background: 'rgba(167,139,250,0.1)', border: '1px solid rgba(167,139,250,0.2)',
+            color: '#a78bfa', fontSize: '13px', marginBottom: '24px'
+          }}>
+            ✦ No more searching through 1000 rows
+          </div>
+          <h1 style={{
+            fontSize: '52px', fontWeight: '700', marginBottom: '20px',
+            lineHeight: '1.15', letterSpacing: '-1px',
+            fontFamily: 'DM Serif Display, serif'
+          }}>
             Find your exam schedule<br />
-            <span style={{ color: '#e8c84a' }}>in seconds</span>
+            <span style={{
+              background: 'linear-gradient(90deg, #a78bfa, #60a5fa, #34d399)',
+              WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent'
+            }}>in seconds</span>
           </h1>
-          <p style={{ color: '#666', fontSize: '16px', maxWidth: '480px', margin: '0 auto' }}>
-            Upload your college timetable Excel, enter your register number — done.
+          <p style={{ color: '#666', fontSize: '16px', maxWidth: '440px', margin: '0 auto', lineHeight: '1.6' }}>
+            Upload your college timetable Excel, enter your register number — get your schedule instantly.
           </p>
         </div>
 
@@ -91,43 +130,49 @@ function App() {
         <div
           onClick={() => document.getElementById('fileInput').click()}
           style={{
-            border: '2px dashed #2a2a2a',
-            borderRadius: '16px',
-            padding: '48px 20px',
-            textAlign: 'center',
-            cursor: 'pointer',
-            marginBottom: '24px',
-            transition: 'border-color 0.2s',
-            background: '#111'
+            border: '1.5px dashed rgba(167,139,250,0.3)',
+            borderRadius: '20px', padding: '48px 20px',
+            textAlign: 'center', cursor: 'pointer', marginBottom: '24px',
+            background: 'rgba(167,139,250,0.04)',
+            transition: 'all 0.2s',
           }}
-          onMouseEnter={e => e.currentTarget.style.borderColor = '#e8c84a'}
-          onMouseLeave={e => e.currentTarget.style.borderColor = '#2a2a2a'}
+          onMouseEnter={e => {
+            e.currentTarget.style.borderColor = 'rgba(167,139,250,0.7)'
+            e.currentTarget.style.background = 'rgba(167,139,250,0.08)'
+          }}
+          onMouseLeave={e => {
+            e.currentTarget.style.borderColor = 'rgba(167,139,250,0.3)'
+            e.currentTarget.style.background = 'rgba(167,139,250,0.04)'
+          }}
         >
-          <div style={{ fontSize: '36px', marginBottom: '12px' }}>📂</div>
+          <div style={{ fontSize: '40px', marginBottom: '14px' }}>📂</div>
           <p style={{ fontSize: '16px', marginBottom: '6px', fontWeight: '500' }}>
-            {fileName ? `✅ ${fileName}` : 'Click to upload your Excel timetable'}
+            {fileName
+              ? <span style={{ color: '#34d399' }}>✅ {fileName}</span>
+              : 'Click to upload your Excel timetable'}
           </p>
-          <p style={{ color: '#555', fontSize: '13px' }}>Supports .xlsx</p>
+          <p style={{ color: '#444', fontSize: '13px' }}>Supports .xlsx</p>
           <input id="fileInput" type="file" accept=".xlsx" style={{ display: 'none' }} onChange={handleFile} />
         </div>
 
         {loading && (
-          <p style={{ color: '#888', textAlign: 'center', marginBottom: '24px' }}>Reading file...</p>
+          <p style={{ color: '#666', textAlign: 'center', marginBottom: '24px' }}>Reading file...</p>
         )}
 
         {/* Sheet Selector */}
         {sheetNames.length > 1 && (
           <div style={{ marginBottom: '24px' }}>
-            <p style={{ color: '#666', marginBottom: '10px', fontSize: '13px' }}>Select sheet:</p>
+            <p style={{ color: '#555', marginBottom: '10px', fontSize: '13px' }}>Select sheet:</p>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {sheetNames.map(name => (
-                <button key={name} onClick={() => { setSelectedSheet(name); setResult(null); setError(null); setManualRegCol(null) }}
+                <button key={name}
+                  onClick={() => { setSelectedSheet(name); setResult(null); setError(null); setManualRegCol(null) }}
                   style={{
-                    padding: '6px 16px', borderRadius: '99px', border: '1px solid',
-                    borderColor: selectedSheet === name ? '#e8c84a' : '#2a2a2a',
-                    background: selectedSheet === name ? '#e8c84a' : 'transparent',
-                    color: selectedSheet === name ? '#000' : '#666',
-                    cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit'
+                    padding: '7px 18px', borderRadius: '99px', border: '1px solid',
+                    borderColor: selectedSheet === name ? '#a78bfa' : 'rgba(255,255,255,0.1)',
+                    background: selectedSheet === name ? 'rgba(167,139,250,0.15)' : 'transparent',
+                    color: selectedSheet === name ? '#a78bfa' : '#555',
+                    cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit', transition: 'all 0.15s'
                   }}>
                   {name}
                 </button>
@@ -138,26 +183,24 @@ function App() {
 
         {/* Manual Register Column Picker */}
         {currentHeaders.length > 0 && (
-          <div style={{ marginBottom: '24px', background: '#111', borderRadius: '10px', padding: '16px' }}>
-            <p style={{ color: '#666', fontSize: '13px', marginBottom: '8px' }}>
+          <div style={{
+            marginBottom: '24px', background: 'rgba(255,255,255,0.03)',
+            borderRadius: '12px', padding: '16px', border: '1px solid rgba(255,255,255,0.06)'
+          }}>
+            <p style={{ color: '#555', fontSize: '13px', marginBottom: '8px' }}>
               Register number column —{' '}
-              <span style={{ color: '#e8c84a' }}>
-                auto detected: <strong>{manualRegCol || autoRegCol}</strong>
-              </span>
+              <span style={{ color: '#a78bfa' }}>auto detected: <strong>{manualRegCol || autoRegCol}</strong></span>
               {' '}(change if wrong)
             </p>
             <select
               value={manualRegCol || autoRegCol || ''}
               onChange={e => setManualRegCol(e.target.value)}
               style={{
-                background: '#1a1a1a', color: '#f0f0f0', border: '1px solid #2a2a2a',
+                background: '#111', color: '#f0f0f0', border: '1px solid rgba(255,255,255,0.1)',
                 borderRadius: '8px', padding: '8px 12px', fontSize: '13px',
                 fontFamily: 'inherit', cursor: 'pointer', outline: 'none'
-              }}
-            >
-              {currentHeaders.map(h => (
-                <option key={h} value={h}>{h}</option>
-              ))}
+              }}>
+              {currentHeaders.map(h => <option key={h} value={h}>{h}</option>)}
             </select>
           </div>
         )}
@@ -172,16 +215,20 @@ function App() {
               onChange={e => setRegNumber(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleFind()}
               style={{
-                flex: 1, padding: '14px 18px', borderRadius: '10px',
-                border: '1px solid #2a2a2a', background: '#111',
-                color: '#f0f0f0', fontSize: '15px', fontFamily: 'inherit', outline: 'none'
+                flex: 1, padding: '14px 20px', borderRadius: '12px',
+                border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)',
+                color: '#f0f0f0', fontSize: '15px', fontFamily: 'inherit', outline: 'none',
+                transition: 'border-color 0.2s'
               }}
+              onFocus={e => e.target.style.borderColor = '#a78bfa'}
+              onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.1)'}
             />
             <button onClick={handleFind}
               style={{
-                padding: '14px 28px', borderRadius: '10px', border: 'none',
-                background: '#e8c84a', color: '#000', fontSize: '15px',
-                fontWeight: '600', cursor: 'pointer', fontFamily: 'inherit'
+                padding: '14px 28px', borderRadius: '12px', border: 'none',
+                background: 'linear-gradient(135deg, #a78bfa, #60a5fa)',
+                color: '#fff', fontSize: '15px', fontWeight: '600',
+                cursor: 'pointer', fontFamily: 'inherit', letterSpacing: '-0.2px'
               }}>
               Find
             </button>
@@ -191,8 +238,8 @@ function App() {
         {/* Error */}
         {error && (
           <div style={{
-            background: 'rgba(244,67,54,0.1)', border: '1px solid rgba(244,67,54,0.2)',
-            borderRadius: '10px', padding: '14px 18px', marginBottom: '24px', color: '#f44336'
+            background: 'rgba(244,67,54,0.08)', border: '1px solid rgba(244,67,54,0.2)',
+            borderRadius: '12px', padding: '14px 18px', marginBottom: '24px', color: '#f87171'
           }}>
             ⚠️ {error}
           </div>
@@ -200,36 +247,50 @@ function App() {
 
         {/* Results */}
         {result && (
-          <div>
+          <div id="results-card" style={{ background: '#080818', borderRadius: '20px', padding: '24px' }}>
+
+            {/* Download button */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
+              <button onClick={handleDownload}
+                style={{
+                  padding: '10px 20px', borderRadius: '8px',
+                  border: '1px solid rgba(167,139,250,0.4)',
+                  background: 'rgba(167,139,250,0.1)', color: '#a78bfa',
+                  fontSize: '13px', fontWeight: '500', cursor: 'pointer', fontFamily: 'inherit'
+                }}>
+                ⬇️ Download as Image
+              </button>
+            </div>
+
             {/* Summary Cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px', marginBottom: '24px' }}>
               {[
-                { label: 'Total Exams', value: result.rows.length },
-                { label: 'Theory', value: result.rows.filter(r => result.typeCol && /theory/i.test(r[result.typeCol])).length },
-                { label: 'Practical', value: result.rows.filter(r => result.typeCol && /practical/i.test(r[result.typeCol])).length },
-                { label: 'Student', value: result.rows[0]?.[result.allCols.find(c => /student.*name|^name$/i.test(c))] || '—' },
+                { label: 'Total Exams', value: result.rows.length, color: '#a78bfa' },
+                { label: 'Theory', value: result.rows.filter(r => result.typeCol && /theory/i.test(r[result.typeCol])).length, color: '#60a5fa' },
+                { label: 'Practical', value: result.rows.filter(r => result.typeCol && /practical/i.test(r[result.typeCol])).length, color: '#34d399' },
+                { label: 'Student', value: result.rows[0]?.[result.allCols.find(c => /student.*name|^name$/i.test(c))] || '—', color: '#f9a8d4' },
               ].map(card => (
                 <div key={card.label} style={{
-                  background: '#111', borderRadius: '10px', padding: '16px',
-                  border: '1px solid #1e1e1e'
+                  background: 'rgba(255,255,255,0.03)', borderRadius: '12px',
+                  padding: '16px 20px', border: '1px solid rgba(255,255,255,0.06)'
                 }}>
-                  <div style={{ fontSize: '11px', color: '#555', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{card.label}</div>
-                  <div style={{ fontSize: '22px', fontWeight: '600', color: '#f0f0f0' }}>{card.value}</div>
+                  <div style={{ fontSize: '11px', color: '#555', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{card.label}</div>
+                  <div style={{ fontSize: '22px', fontWeight: '600', color: card.color }}>{card.value}</div>
                 </div>
               ))}
             </div>
 
             {/* Table */}
-            <div style={{ overflowX: 'auto', borderRadius: '12px', border: '1px solid #1e1e1e' }}>
+            <div style={{ overflowX: 'auto', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.07)' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
-                  <tr style={{ background: '#111' }}>
-                    {result.allCols.map(col => (
-                      <th key={col} style={{
-                        padding: '12px 16px', textAlign: 'left', color: '#555',
-                        fontWeight: '500', borderBottom: '1px solid #1e1e1e',
+                  <tr style={{ background: 'rgba(167,139,250,0.08)' }}>
+                    {result.allCols.filter(col => !HIDDEN_COLS(col)).map(col => (
+  <th key={col} style={{
+                        padding: '13px 16px', textAlign: 'left', color: '#a78bfa',
+                        fontWeight: '600', borderBottom: '1px solid rgba(255,255,255,0.07)',
                         whiteSpace: 'nowrap', fontSize: '11px',
-                        textTransform: 'uppercase', letterSpacing: '0.05em'
+                        textTransform: 'uppercase', letterSpacing: '0.06em'
                       }}>
                         {col}
                       </th>
@@ -238,25 +299,26 @@ function App() {
                 </thead>
                 <tbody>
                   {result.rows.map((row, i) => (
-                    <tr key={i} style={{ background: i % 2 === 0 ? 'transparent' : '#0d0d0d' }}
-                      onMouseEnter={e => e.currentTarget.style.background = '#161616'}
-                      onMouseLeave={e => e.currentTarget.style.background = i % 2 === 0 ? 'transparent' : '#0d0d0d'}
+                    <tr key={i}
+                      style={{ background: i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)' }}
+                      onMouseEnter={e => e.currentTarget.style.background = 'rgba(167,139,250,0.06)'}
+                      onMouseLeave={e => e.currentTarget.style.background = i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)'}
                     >
-                      {result.allCols.map(col => (
-                        <td key={col} style={{
-                          padding: '12px 16px', borderBottom: '1px solid #161616',
+                      {result.allCols.filter(col => !HIDDEN_COLS(col)).map(col => (
+  <td key={col} style={{
+                          padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.04)',
                           color: '#ccc', whiteSpace: 'nowrap'
                         }}>
                           {col === result.typeCol ? (
                             <span style={{
-                              padding: '3px 10px', borderRadius: '99px', fontSize: '12px', fontWeight: '500',
-                              background: /practical/i.test(row[col]) ? 'rgba(46,138,94,0.2)' : 'rgba(58,110,168,0.2)',
-                              color: /practical/i.test(row[col]) ? '#4caf50' : '#64b5f6'
+                              padding: '3px 12px', borderRadius: '99px', fontSize: '12px', fontWeight: '500',
+                              background: /practical/i.test(row[col]) ? 'rgba(52,211,153,0.15)' : 'rgba(96,165,250,0.15)',
+                              color: /practical/i.test(row[col]) ? '#34d399' : '#60a5fa'
                             }}>
                               {row[col] || '—'}
                             </span>
                           ) : col === result.dateCol ? (
-                            <span style={{ color: '#e8c84a', fontWeight: '500' }}>{row[col] || '—'}</span>
+                            <span style={{ color: '#f9a8d4', fontWeight: '500' }}>{row[col] || '—'}</span>
                           ) : (
                             row[col] || '—'
                           )}
@@ -273,44 +335,30 @@ function App() {
 
       {/* Footer */}
       <footer style={{
-        borderTop: '1px solid #1e1e1e', padding: '32px 20px',
-        textAlign: 'center'
+        borderTop: '1px solid rgba(255,255,255,0.06)',
+        padding: '32px 20px', textAlign: 'center'
       }}>
-        <p style={{ color: '#555', fontSize: '13px', marginBottom: '4px' }}>
-  Built by <span style={{ color: '#e8c84a', fontWeight: '500' }}>Nanthikashree T</span>
-{' '}
-<span style={{ color: '#444', fontSize: '12px' }}>(B.E CSE)</span>
-  {' · '}
-  <a href="https://www.linkedin.com/in/nanthikashree-thennarasan-2765223a9/" target="_blank" rel="noreferrer"
-    style={{ color: '#555', textDecoration: 'none' }}
-    onMouseEnter={e => e.currentTarget.style.color = '#e8c84a'}
-    onMouseLeave={e => e.currentTarget.style.color = '#555'}
-  >linkedin.com/in/nanthikashree</a>
-  {' · '}
-  <a href="mailto:nanthikashree@gmail.com"
-    style={{ color: '#555', textDecoration: 'none' }}
-    onMouseEnter={e => e.currentTarget.style.color = '#e8c84a'}
-    onMouseLeave={e => e.currentTarget.style.color = '#555'}
-  >nanthikashree@gmail.com</a>
-</p>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '20px', marginTop: '12px' }}>
-          {[
-            { label: 'LinkedIn', href: 'https://www.linkedin.com/in/nanthikashree-thennarasan-2765223a9/' },
-            { label: 'GitHub', href: 'https://github.com/Nanthikashree' },
-            { label: 'Email', href: 'mailto:nanthikashree@gmail.com' },
-          ].map(link => (
-            <a key={link.label} href={link.href} target="_blank" rel="noreferrer"
-              style={{ color: '#555', fontSize: '13px', textDecoration: 'none' }}
-              onMouseEnter={e => e.currentTarget.style.color = '#e8c84a'}
-              onMouseLeave={e => e.currentTarget.style.color = '#555'}
-            >
-              {link.label}
-            </a>
-          ))}
-        </div>
-        <p style={{ color: '#333', fontSize: '12px', marginTop: '16px' }}>
-          ExamSlot — made with ❤️ for students
+        <p style={{ color: '#444', fontSize: '13px', marginBottom: '12px' }}>
+          Built by{' '}
+          <span style={{ color: '#a78bfa', fontWeight: '500' }}>Nanthikashree T</span>
+          {' '}
+          <span style={{ color: '#333', fontSize: '12px' }}>(B.E CSE)</span>
+          {' · '}
+          <a href="https://www.linkedin.com/in/nanthikashree-thennarasan-2765223a9/" target="_blank" rel="noreferrer"
+            style={{ color: '#444', textDecoration: 'none' }}
+            onMouseEnter={e => e.currentTarget.style.color = '#a78bfa'}
+            onMouseLeave={e => e.currentTarget.style.color = '#444'}>
+            LinkedIn
+          </a>
+          {' · '}
+          <a href="mailto:nanthikashree@gmail.com"
+            style={{ color: '#444', textDecoration: 'none' }}
+            onMouseEnter={e => e.currentTarget.style.color = '#a78bfa'}
+            onMouseLeave={e => e.currentTarget.style.color = '#444'}>
+            nanthikashree@gmail.com
+          </a>
         </p>
+        <p style={{ color: '#2a2a2a', fontSize: '12px' }}>ExamSlot — made with ❤️ for students</p>
       </footer>
 
     </div>
